@@ -10,27 +10,34 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
-import { addMinutes, daySlots } from '@/lib/availability'
+import { daySlots } from '@/lib/availability'
 import { useDaymark } from '@/lib/daymark-store'
-import { formatLongDate, formatRange, isoDate } from '@/lib/format'
+import { formatClock, formatLongDate, formatRange, isoDate } from '@/lib/format'
 import type { Booking, Lead } from '@/lib/daymark-types'
 
-const upcomingDates = Array.from({ length: 14 }, (_, index) => {
-  return isoDate(new Date(2027, 0, 19 + index))
-})
+function upcomingFrom(today: string) {
+  return Array.from({ length: 14 }, (_, index) => {
+    const date = new Date(`${today}T12:00:00`)
+    date.setDate(date.getDate() + index)
+    return isoDate(date)
+  })
+}
 
 export function NewBookingSheet({ open, onOpenChange, prefill }: { open: boolean; onOpenChange: (open: boolean) => void; prefill?: Lead | null }) {
-  const { serviceList, leads, availability, getAvailableTimes, addBooking } = useDaymark()
+  const { serviceList, leads, availability, getAvailableTimes, timesReady, addBooking, today, workspace } = useDaymark()
+  const timeFormat = workspace.profile.timeFormat
+  const upcomingDates = upcomingFrom(today)
   const [name, setName] = React.useState('')
   const [email, setEmail] = React.useState('')
   const [service, setService] = React.useState(serviceList[0]?.name ?? '')
-  const [date, setDate] = React.useState('2027-01-22')
+  const [date, setDate] = React.useState(today)
   const [time, setTime] = React.useState('')
   const [note, setNote] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState('')
   const selected = serviceList.find(item => item.name === service) ?? serviceList[0]
   const times = selected ? getAvailableTimes(date, selected.name) : []
+  const slotsReady = selected ? timesReady(date, selected.name) : true
   const slotChoices = selected ? daySlots(availability, date, selected.duration) : []
 
   React.useEffect(() => {
@@ -38,13 +45,13 @@ export function NewBookingSheet({ open, onOpenChange, prefill }: { open: boolean
     setName(prefill?.name ?? '')
     setEmail(prefill?.email ?? '')
     setService(prefill?.service ?? serviceList[0]?.name ?? '')
-    setDate('2027-01-22')
-    setTime(!prefill && getAvailableTimes('2027-01-22', serviceList[0]?.name ?? '').includes('10:30') ? '10:30' : '')
+    setDate(today)
+    setTime(!prefill && getAvailableTimes(today, serviceList[0]?.name ?? '').includes('10:30') ? '10:30' : '')
     setNote('')
     setError('')
-    // getAvailableTimes is read only when the sheet opens.
+    // Reset only when the sheet opens so later workspace refreshes do not wipe the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, prefill, serviceList])
+  }, [open, prefill?.id])
 
   const submit = async () => {
     if (!selected || !name.trim() || !/^\S+@\S+\.\S+$/.test(email) || !time) {
@@ -66,11 +73,11 @@ export function NewBookingSheet({ open, onOpenChange, prefill }: { open: boolean
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[420px]">
-        <SheetHeader className="border-b border-border px-7 py-6">
+        <SheetHeader className="border-b border-border px-5 sm:px-7 py-6">
           <SheetTitle className="text-[21px] tracking-[-.78px]">New booking</SheetTitle>
           <SheetDescription>Create an appointment for a customer.</SheetDescription>
         </SheetHeader>
-        <div className="flex flex-1 flex-col gap-5 px-7 py-6">
+        <div className="flex flex-1 flex-col gap-5 px-5 sm:px-7 py-6">
           <label className="text-sm font-medium">Customer
             <Select value={email || null} onValueChange={value => {
               const lead = leads.find(item => item.email === value)
@@ -101,25 +108,27 @@ export function NewBookingSheet({ open, onOpenChange, prefill }: { open: boolean
             </Select>
           </label>
           <div>
-            <div className="mb-2 flex items-center justify-between text-sm font-medium"><span>Available times</span><span className="flex items-center gap-1.5 font-normal text-muted-foreground"><Globe className="size-4" strokeWidth={1.8} />London (GMT)</span></div>
-            <div className="grid grid-cols-4 gap-2">
+              <div className="mb-2 flex items-center justify-between text-sm font-medium"><span>Available times</span><span className="flex items-center gap-1.5 font-normal text-muted-foreground"><Globe className="size-4" strokeWidth={1.8} />{workspace.profile.timezone}</span></div>
+            {!slotsReady ? <p className="text-sm text-muted-foreground">Loading times…</p> : (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {slotChoices.map(slot => {
                 const openSlot = times.includes(slot)
-                return <button key={slot} disabled={!openSlot} onClick={() => setTime(slot)} className={`min-h-11 rounded-[9px] border text-sm ${!openSlot ? 'cursor-not-allowed bg-[#F4F6F5] text-[#9AA8A3] line-through' : time === slot ? 'border-primary bg-accent font-medium text-primary' : 'border-border hover:border-primary'}`}>{time === slot && <Check className="mr-1 inline size-3.5" strokeWidth={1.8} />}{slot}</button>
+                return <button key={slot} disabled={!openSlot} onClick={() => setTime(slot)} className={`min-h-11 rounded-[9px] border text-sm ${!openSlot ? 'cursor-not-allowed bg-[#F4F6F5] text-[#9AA8A3] line-through' : time === slot ? 'border-primary bg-accent font-medium text-primary' : 'border-border hover:border-primary'}`}>{time === slot && <Check className="mr-1 inline size-3.5" strokeWidth={1.8} />}{formatClock(slot, timeFormat)}</button>
               })}
             </div>
+            )}
           </div>
           <label className="text-sm font-medium">Internal note <span className="font-normal text-muted-foreground">(optional)</span><Textarea className="mt-1.5" value={note} onChange={event => setNote(event.target.value)} placeholder="Add a note for the team…" /></label>
           {selected && time && (
             <div className="rounded-xl bg-[#F8FAF9] p-4">
               <p className="font-medium">{selected.name} · {selected.duration} min</p>
-              <p className="mt-1 text-sm text-muted-foreground">{formatLongDate(date)} · {formatRange(time, selected.duration)} GMT</p>
+              <p className="mt-1 text-sm text-muted-foreground">{formatLongDate(date)} · {formatRange(time, selected.duration, timeFormat)} · {workspace.profile.timezone}</p>
               <p className="mt-3 flex items-center gap-2 text-sm text-primary"><Check className="size-4" strokeWidth={1.8} />This time is available</p>
             </div>
           )}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>
-        <div className="mt-auto flex justify-end gap-2 border-t border-border px-7 py-5">
+        <div className="mt-auto flex justify-end gap-2 border-t border-border px-5 sm:px-7 py-5">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={submit} disabled={busy} aria-busy={busy}>{busy ? 'Saving…' : <><Check data-icon="inline-start" strokeWidth={1.8} />Create booking</>}</Button>
         </div>
@@ -129,16 +138,16 @@ export function NewBookingSheet({ open, onOpenChange, prefill }: { open: boolean
 }
 
 export function BookingDetailSheet({ booking, onClose, onReschedule, onCancel }: { booking: Booking | null; onClose: () => void; onReschedule: () => void; onCancel: () => void }) {
-  const { retryBookingSync } = useDaymark()
+  const { retryBookingSync, workspace } = useDaymark()
   return (
     <Sheet open={!!booking} onOpenChange={open => !open && onClose()}>
       <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[420px]">
-        <SheetHeader className="border-b border-border px-7 py-6">
+        <SheetHeader className="border-b border-border px-5 sm:px-7 py-6">
           <SheetTitle className="text-[21px] tracking-[-.78px]">Booking details</SheetTitle>
           <SheetDescription>Booking #{booking?.id}</SheetDescription>
         </SheetHeader>
         {booking && (
-          <div className="flex flex-1 flex-col gap-6 px-7 py-6">
+          <div className="flex flex-1 flex-col gap-6 px-5 sm:px-7 py-6">
             <div className="rounded-xl border border-border p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -149,7 +158,7 @@ export function BookingDetailSheet({ booking, onClose, onReschedule, onCancel }:
               </div>
               <div className="mt-4 space-y-2 text-sm text-[#354943]">
                 <p className="flex items-center gap-2"><CalendarDays className="size-4 text-muted-foreground" strokeWidth={1.8} />{formatLongDate(booking.date)}</p>
-                <p className="flex items-center gap-2"><Clock3 className="size-4 text-muted-foreground" strokeWidth={1.8} />{formatRange(booking.time, booking.duration)} GMT</p>
+                <p className="flex items-center gap-2"><Clock3 className="size-4 text-muted-foreground" strokeWidth={1.8} />{formatRange(booking.time, booking.duration, workspace.profile.timeFormat)} · {workspace.profile.timezone}</p>
                 <p className="flex items-center gap-2"><MapPin className="size-4 text-muted-foreground" strokeWidth={1.8} />{booking.location}</p>
               </div>
             </div>
@@ -164,19 +173,36 @@ export function BookingDetailSheet({ booking, onClose, onReschedule, onCancel }:
               <p className="mb-3 text-sm font-semibold">Booking history</p>
               <ol className="space-y-3 text-sm">
                 <li>Booking confirmed · via {booking.source}</li>
-                <li className="flex items-center justify-between gap-2">Google Calendar {booking.calendarSynced ? 'event created' : 'needs a retry'}{!booking.calendarSynced && <Button variant="soft" size="sm" onClick={() => retryBookingSync(booking.id, 'calendar')}><RefreshCw className="size-4" strokeWidth={1.8} />Retry</Button>}</li>
-                <li className="flex items-center justify-between gap-2">GoHighLevel {booking.crmSynced ? 'lead and appointment synced' : 'sync failed'}{!booking.crmSynced && <Button variant="soft" size="sm" onClick={() => retryBookingSync(booking.id, 'crm')}><RefreshCw className="size-4" strokeWidth={1.8} />Retry</Button>}</li>
+                <li className="flex flex-wrap items-center justify-between gap-2">Google Calendar {!workspace.calendar.connected ? 'not connected' : booking.calendarState === 'not_required' ? 'not required' : booking.calendarSynced ? 'event created' : booking.status === 'Pending' ? 'waiting for calendar' : 'needs a retry'}{workspace.calendar.connected && !booking.calendarSynced && booking.calendarState !== 'not_required' && <Button variant="soft" size="sm" onClick={() => { void retryBookingSync(booking.id, 'calendar').catch(error => toast(error instanceof Error ? error.message : 'Could not retry Google Calendar.')) }}><RefreshCw className="size-4" strokeWidth={1.8} />Retry</Button>}</li>
+                <li className="flex flex-wrap items-center justify-between gap-2">GoHighLevel {!workspace.crm.connected ? 'not connected' : booking.crmState === 'not_required' ? 'not required' : booking.crmSynced ? 'lead and appointment synced' : 'sync failed'}{workspace.crm.connected && !booking.crmSynced && booking.crmState !== 'not_required' && <Button variant="soft" size="sm" onClick={() => { void retryBookingSync(booking.id, 'crm').catch(error => toast(error instanceof Error ? error.message : 'Could not retry GoHighLevel.')) }}><RefreshCw className="size-4" strokeWidth={1.8} />Retry</Button>}</li>
               </ol>
             </div>
+            {booking.answers && booking.answers.length > 0 && (
+              <div>
+                <p className="mb-3 text-sm font-semibold">Booking answers</p>
+                <dl className="space-y-2 text-sm">
+                  {booking.answers.map(answer => (
+                    <div key={answer.fieldId} className="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-4">
+                      <dt className="text-muted-foreground">{answer.label}</dt>
+                      <dd className="break-words sm:text-right">{Array.isArray(answer.value) ? answer.value.join(', ') : typeof answer.value === 'boolean' ? (answer.value ? 'Yes' : 'No') : String(answer.value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
             <div>
               <p className="mb-2 text-sm font-semibold">Internal note</p>
               <p className="text-sm text-muted-foreground">{booking.note || 'No notes yet.'}</p>
             </div>
           </div>
         )}
-        <div className="mt-auto flex items-center justify-between border-t border-border px-7 py-5">
-          <Button variant="ghost" className="text-destructive" onClick={onCancel} disabled={booking?.status === 'Cancelled'}>Cancel booking</Button>
-          <Button onClick={onReschedule} disabled={booking?.status === 'Cancelled'}>Reschedule</Button>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-5 sm:px-7">
+          <Button variant="ghost" className="text-destructive" onClick={onCancel} disabled={booking?.status === 'Cancelled' || booking?.status === 'Completed' || booking?.status === 'No-show'}>Cancel booking</Button>
+          <div className="flex flex-wrap gap-2">
+            {booking?.status === 'Confirmed' && <Button variant="secondary" onClick={() => { void fetch('/api/app/mutate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'complete_booking', workspaceId: workspace.id, bookingId: booking.id }) }).then(() => window.location.reload()) }}>Mark completed</Button>}
+            {booking?.status === 'Confirmed' && <Button variant="secondary" onClick={() => { void fetch('/api/app/mutate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'no_show_booking', workspaceId: workspace.id, bookingId: booking.id }) }).then(() => window.location.reload()) }}>Mark no-show</Button>}
+            <Button onClick={onReschedule} disabled={booking?.status === 'Cancelled' || booking?.status === 'Completed' || booking?.status === 'No-show'}>Reschedule</Button>
+          </div>
         </div>
       </SheetContent>
     </Sheet>
@@ -184,36 +210,41 @@ export function BookingDetailSheet({ booking, onClose, onReschedule, onCancel }:
 }
 
 export function RescheduleSheet({ booking, open, onOpenChange }: { booking: Booking | null; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { availability, getAvailableTimes, rescheduleBooking } = useDaymark()
-  const [date, setDate] = React.useState(booking?.date ?? '2027-01-22')
+  const { availability, getAvailableTimes, timesReady, rescheduleBooking, today, workspace } = useDaymark()
+  const timeFormat = workspace.profile.timeFormat
+  const upcomingDates = upcomingFrom(today)
+  const [date, setDate] = React.useState(booking?.date ?? today)
   const [time, setTime] = React.useState('')
   const [reason, setReason] = React.useState('Customer request')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState('')
   const times = booking ? getAvailableTimes(date, booking.service, booking.id) : []
+  const slotsReady = booking ? timesReady(date, booking.service, booking.id) : true
   const slotChoices = booking ? daySlots(availability, date, booking.duration) : []
 
   React.useEffect(() => {
-    if (booking) {
+    if (open && booking) {
       setDate(booking.date)
       setTime('')
       setError('')
     }
-  }, [booking])
+    // Reset only when the sheet opens for a booking, not on later workspace refreshes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, booking?.id])
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-[420px]">
-        <SheetHeader className="border-b border-border px-7 py-6">
+        <SheetHeader className="border-b border-border px-5 sm:px-7 py-6">
           <SheetTitle className="text-[21px] tracking-[-.78px]">Reschedule booking</SheetTitle>
           <SheetDescription>{booking ? `${booking.name} · ${booking.service}` : ''}</SheetDescription>
         </SheetHeader>
         {booking && (
-          <div className="flex flex-1 flex-col gap-5 px-7 py-6">
+          <div className="flex flex-1 flex-col gap-5 px-5 sm:px-7 py-6">
             <div className="rounded-xl bg-[#F8FAF9] p-4">
               <p className="text-[11px] font-semibold uppercase tracking-[1.1px] text-muted-foreground">Current appointment</p>
               <p className="mt-2 font-medium">{booking.service} · {booking.duration} min</p>
-              <p className="mt-1 text-sm text-muted-foreground">{formatLongDate(booking.date)} · {formatRange(booking.time, booking.duration)} GMT</p>
+              <p className="mt-1 text-sm text-muted-foreground">{formatLongDate(booking.date)} · {formatRange(booking.time, booking.duration, timeFormat)} GMT</p>
             </div>
             <label className="text-sm font-medium">Date
               <Select value={date} onValueChange={value => { if (value) { setDate(value); setTime('') } }} itemToStringLabel={formatLongDate}>
@@ -222,13 +253,15 @@ export function RescheduleSheet({ booking, open, onOpenChange }: { booking: Book
               </Select>
             </label>
             <div>
-              <div className="mb-2 flex items-center justify-between text-sm font-medium"><span>Available times</span><span className="text-muted-foreground">London (GMT)</span></div>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="mb-2 flex items-center justify-between text-sm font-medium"><span>Available times</span><span className="text-muted-foreground">{workspace.profile.timezone}</span></div>
+              {!slotsReady ? <p className="text-sm text-muted-foreground">Loading times…</p> : (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {slotChoices.map(slot => {
                   const openSlot = times.includes(slot)
-                  return <button key={slot} disabled={!openSlot} onClick={() => setTime(slot)} className={`min-h-11 rounded-[9px] border text-sm ${!openSlot ? 'bg-[#F4F6F5] text-[#9AA8A3] line-through' : time === slot ? 'border-primary bg-accent text-primary' : 'border-border'}`}>{time === slot && <Check className="mr-1 inline size-3.5" />}{slot}</button>
+                  return <button key={slot} disabled={!openSlot} onClick={() => setTime(slot)} className={`min-h-11 rounded-[9px] border text-sm ${!openSlot ? 'bg-[#F4F6F5] text-[#9AA8A3] line-through' : time === slot ? 'border-primary bg-accent text-primary' : 'border-border'}`}>{time === slot && <Check className="mr-1 inline size-3.5" />}{formatClock(slot, timeFormat)}</button>
                 })}
               </div>
+              )}
               {time && <p className="mt-3 flex items-center gap-2 text-sm text-primary"><Check className="size-4" />This time is available</p>}
             </div>
             <label className="text-sm font-medium">Reason for change
@@ -245,7 +278,7 @@ export function RescheduleSheet({ booking, open, onOpenChange }: { booking: Book
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </div>
         )}
-        <div className="mt-auto flex justify-end gap-2 border-t border-border px-7 py-5">
+        <div className="mt-auto flex justify-end gap-2 border-t border-border px-5 sm:px-7 py-5">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button disabled={!time || busy} aria-busy={busy} onClick={async () => {
             if (!booking || !time) return
@@ -267,7 +300,7 @@ export function RescheduleSheet({ booking, open, onOpenChange }: { booking: Book
 }
 
 export function CancelBookingDialog({ booking, open, onOpenChange }: { booking: Booking | null; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { cancelBooking } = useDaymark()
+  const { cancelBooking, workspace } = useDaymark()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[440px] rounded-[18px] p-7" showCloseButton>
@@ -278,12 +311,12 @@ export function CancelBookingDialog({ booking, open, onOpenChange }: { booking: 
         {booking && (
           <div className="rounded-xl bg-[#F8FAF9] p-4">
             <div className="flex items-center gap-3"><Avatar name={booking.name} /><div><p className="font-medium">{booking.name}</p><p className="text-sm text-muted-foreground">{booking.service} · {booking.duration} minutes</p></div></div>
-            <p className="mt-3 text-sm text-muted-foreground">{formatLongDate(booking.date)} · {booking.time} – {addMinutes(booking.time, booking.duration)} GMT</p>
+            <p className="mt-3 text-sm text-muted-foreground">{formatLongDate(booking.date)} · {formatRange(booking.time, booking.duration, workspace.profile.timeFormat)} · {workspace.profile.timezone}</p>
           </div>
         )}
         <DialogFooter className="border-0 bg-transparent p-0">
           <Button variant="secondary" onClick={() => onOpenChange(false)}>Keep booking</Button>
-          <Button variant="destructive" onClick={async () => { if (booking) { await cancelBooking(booking.id); toast('Booking cancelled'); onOpenChange(false) } }}>Cancel booking</Button>
+          <Button variant="destructive" onClick={async () => { if (!booking) return; try { await cancelBooking(booking.id); toast('Booking cancelled'); onOpenChange(false) } catch (error) { toast(error instanceof Error ? error.message : 'Could not cancel this booking.') } }}>Cancel booking</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

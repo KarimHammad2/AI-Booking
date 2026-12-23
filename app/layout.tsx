@@ -10,15 +10,22 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 export const metadata: Metadata = {
   title: 'Daymark — Book appointments online and through AI assistants',
   description: 'See how customers can choose a service, find a time and confirm an appointment on your website or with an AI assistant.',
-  generator: 'v0.app',
   icons: {
     icon: [
       {
+        url: '/favicon.ico',
+        sizes: 'any',
+      },
+      {
         url: '/icon-light-32x32.png',
+        sizes: '32x32',
+        type: 'image/png',
         media: '(prefers-color-scheme: light)',
       },
       {
         url: '/icon-dark-32x32.png',
+        sizes: '32x32',
+        type: 'image/png',
         media: '(prefers-color-scheme: dark)',
       },
       {
@@ -36,6 +43,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   userScalable: true,
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({
@@ -45,9 +53,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en-GB" className="bg-background">
-      <body className={`${inter.className} font-sans antialiased`}>
+      <body className={`${inter.className} font-sans antialiased`} suppressHydrationWarning>
         <DaymarkProvider>{children}</DaymarkProvider>
-        <Toaster position="top-right" />
+        <Toaster position="top-right" offset={{ top: 80 }} />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

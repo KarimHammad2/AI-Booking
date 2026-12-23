@@ -57,10 +57,12 @@ function HighLevelMark() {
   )
 }
 
-function LandingExperience() {
+function LandingExperience({ signedIn }: { signedIn: boolean }) {
   const demo = useLandingDemo()
   const [menuOpen, setMenuOpen] = React.useState(false)
   const [tourOpen, setTourOpen] = React.useState(false)
+  const accountHref = signedIn ? '/dashboard' : '/create-account'
+  const accountLabel = signedIn ? 'Dashboard' : 'Sign up'
 
   React.useEffect(() => {
     if (!menuOpen) return
@@ -91,7 +93,7 @@ function LandingExperience() {
               ))}
             </nav>
             <div className="flex items-center gap-2">
-              <Link href="/create-account" className="landing-cta primary landing-nav-cta">Sign up</Link>
+              <Link href={accountHref} className="landing-cta primary landing-nav-cta">{accountLabel}</Link>
               <button type="button" className="landing-menu" aria-controls="landing-links" aria-expanded={menuOpen} aria-label={menuOpen ? 'Close menu' : 'Open menu'} onClick={() => setMenuOpen(open => !open)}>
                 {menuOpen ? <X className="size-5" strokeWidth={1.8} /> : <Menu className="size-5" strokeWidth={1.8} />}
               </button>
@@ -107,7 +109,7 @@ function LandingExperience() {
               Daymark connects your website to AI agents. Customers can check your availability and confirm a booking in the same conversation.
             </p>
             <div className="landing-hero-actions">
-              <Link href="/create-account" className="landing-cta primary">Sign up</Link>
+              <Link href={accountHref} className="landing-cta primary">{accountLabel}</Link>
               <button type="button" className="landing-cta secondary" onClick={() => setTourOpen(true)}>
                 <Play className="play-icon" strokeWidth={1.8} />
                 Watch demo
@@ -185,7 +187,7 @@ function LandingExperience() {
 
         <section className="landing-close" aria-labelledby="closing-title">
           <h2 id="closing-title" className="landing-display relative z-10 text-[clamp(36px,5vw,64px)]">Sign up and start <span className="landing-italic">taking bookings.</span></h2>
-          <Link href="/create-account" className="landing-cta primary relative z-10">Sign up</Link>
+          <Link href={accountHref} className="landing-cta primary relative z-10">{accountLabel}</Link>
         </section>
       </main>
       <footer className="landing-footer">
@@ -202,16 +204,16 @@ function LandingExperience() {
           <small className="text-[#60716c]">© 2026 Daymark</small>
         </div>
       </footer>
-      <LandingTour open={tourOpen} onOpenChange={setTourOpen} />
+      <LandingTour open={tourOpen} onOpenChange={setTourOpen} signedIn={signedIn} />
       <LandingWidgetDialog />
     </div>
   )
 }
 
-export function LandingPage() {
+export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <LandingDemoProvider>
-      <LandingExperience />
+      <LandingExperience signedIn={signedIn} />
     </LandingDemoProvider>
   )
 }

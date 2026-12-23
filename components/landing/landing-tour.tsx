@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { DaymarkMark } from '@/components/brand'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
-export function LandingTour({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function LandingTour({ open, onOpenChange, signedIn = false }: { open: boolean; onOpenChange: (open: boolean) => void; signedIn?: boolean }) {
   const videoRef = React.useRef<HTMLVideoElement>(null)
   const [reduced, setReduced] = React.useState(false)
 
@@ -39,7 +39,7 @@ export function LandingTour({ open, onOpenChange }: { open: boolean; onOpenChang
             <span className="font-bold tracking-[-0.06em]">Daymark</span>
           </div>
           <DialogTitle className="sr-only">Watch demo</DialogTitle>
-          <DialogDescription className="sr-only">A 50-second Daymark demo showing how a customer books with Willow Nursery through an AI agent.</DialogDescription>
+          <DialogDescription className="sr-only">A Daymark demo showing how a customer books with Willow Nursery through an AI agent.</DialogDescription>
         </DialogHeader>
         {open ? (
           <video
@@ -59,7 +59,7 @@ export function LandingTour({ open, onOpenChange }: { open: boolean; onOpenChang
           </video>
         ) : null}
         <div className="flex justify-end">
-          <Link href="/create-account" className="landing-cta primary h-11 min-h-11 px-4 text-[14px]">Sign up</Link>
+          <Link href={signedIn ? '/dashboard' : '/create-account'} className="landing-cta primary h-11 min-h-11 px-4 text-[14px]">{signedIn ? 'Dashboard' : 'Sign up'}</Link>
         </div>
       </DialogContent>
     </Dialog>

@@ -16,8 +16,18 @@ export function formatDayMonth(date: string) {
   return new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
-export function formatRange(time: string, duration: number) {
-  return `${time} – ${addMinutes(time, duration)}`
+export function formatClock(time: string, timeFormat: '24 hours' | '12 hours' = '24 hours') {
+  if (timeFormat !== '12 hours') return time
+  const [hourText, minute] = time.split(':')
+  const hour = Number(hourText)
+  if (!Number.isFinite(hour) || minute == null) return time
+  const suffix = hour >= 12 ? 'pm' : 'am'
+  const hour12 = hour % 12 || 12
+  return `${hour12}:${minute} ${suffix}`
+}
+
+export function formatRange(time: string, duration: number, timeFormat: '24 hours' | '12 hours' = '24 hours') {
+  return `${formatClock(time, timeFormat)} – ${formatClock(addMinutes(time, duration), timeFormat)}`
 }
 
 export function initials(name: string) {

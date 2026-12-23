@@ -1112,7 +1112,10 @@
   .dm-landing .landing-hero-copy h1 { font-size: 37px; }
   .dm-landing .landing-industry-slots,
   .dm-landing .landing-industry-days { gap: 6px; }
+  .dm-landing .landing-industry-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dm-landing .landing-industry-form { padding: 18px; }
   .dm-landing .landing-nav-cta { padding: 0 10px; font-size: 13px; }
+  .dm-landing .landing-footer nav { grid-template-columns: 1fr 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

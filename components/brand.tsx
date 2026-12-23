@@ -18,7 +18,8 @@ export function DaymarkLogo({ compact = false }: { compact?: boolean }) {
   )
 }
 
-export function BusinessMark({ kind, className = 'size-8' }: { kind: 'nursery' | 'studio'; className?: string }) {
+export function BusinessMark({ kind, className = 'size-8', src }: { kind: 'nursery' | 'studio'; className?: string; src?: string | null }) {
+  if (src) return <img src={src} alt="" className={`${className} rounded-[10px] object-cover`} />
   return kind === 'studio' ? <StudioMark className={className} /> : <WillowMark className={className} />
 }
 

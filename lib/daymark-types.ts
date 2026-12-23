@@ -3,8 +3,8 @@ export const DEMO_TIME = '09:00'
 export const DEMO_NOW_LABEL = 'Tuesday, 19 January 2027'
 export const TIMEZONE = 'Europe/London'
 
-export type BookingSource = 'Website' | 'AI agent' | 'Manual'
-export type BookingStatus = 'Confirmed' | 'Cancelled'
+export type BookingSource = 'Website' | 'AI agent' | 'Manual' | 'Unknown'
+export type BookingStatus = 'Confirmed' | 'Cancelled' | 'Pending' | 'Completed' | 'No-show'
 export type LeadStage = 'New' | 'Follow-up' | 'Contacted' | 'Booked'
 export type MeetingType = 'In person' | 'By phone'
 export type DateOverrideKind = 'closed' | 'morning' | 'custom'
@@ -35,8 +35,11 @@ export type Booking = {
   location: string
   calendarSynced: boolean
   crmSynced: boolean
+  calendarState?: string
+  crmState?: string
   createdAt: string
   note?: string
+  answers?: Array<{ fieldId: string; label: string; type: string; value: string | string[] | boolean }>
 }
 
 export type Lead = {
@@ -62,10 +65,13 @@ export type DateOverride = {
   note?: string
 }
 
+export type DayHours = { start: string; end: string }
+
 export type AvailabilitySettings = {
   daysOpen: boolean[]
   openingTime: string
   closingTime: string
+  dayHours?: DayHours[]
   lunchEnabled: boolean
   lunchStart: string
   lunchEnd: string
@@ -84,6 +90,11 @@ export type WidgetSettings = {
   accent: string
   showServiceDetails: boolean
   showDaymarkBranding: boolean
+  installationId?: string
+  published?: boolean
+  config?: import('@/lib/widget-config').WidgetConfig
+  lastSeenAt?: string | null
+  lastSeenOrigin?: string | null
 }
 
 export type BusinessProfile = {
@@ -125,6 +136,7 @@ export type WorkspaceData = {
   name: string
   city: string
   kind: 'nursery' | 'studio'
+  logoUrl?: string | null
   profile: BusinessProfile
   services: DaymarkService[]
   bookings: Booking[]
@@ -141,4 +153,5 @@ export type OwnerProfile = {
   name: string
   email: string
   role: string
+  language: string
 }

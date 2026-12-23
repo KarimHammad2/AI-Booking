@@ -79,12 +79,17 @@
   --dm-service-visit: #E09B51;
 }
 
+@layer base {
+  *, ::before, ::after { border-color: var(--border); }
+}
 * { box-sizing: border-box; }
 html, body { min-height: 100%; }
+html { overflow-x: clip; }
 body {
   @apply bg-background text-foreground font-sans antialiased;
   font-size: 14px;
   letter-spacing: -0.21px;
+  overflow-x: clip;
 }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 :focus-visible {
@@ -104,6 +109,14 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   line-height: 38px;
   font-weight: 650;
   letter-spacing: -1.25px;
+}
+@media (max-width: 640px) {
+  .page-title {
+    font-size: 24px;
+    line-height: 30px;
+    letter-spacing: -0.8px;
+  }
+  input, select, textarea { font-size: 16px; }
 }
 .panel-title {
   font-size: 17px;

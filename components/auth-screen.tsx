@@ -2,11 +2,12 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { DaymarkLogo, DaymarkMark, HillsArt } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { createClient } from '@/lib/supabase/client'
 
 function GoogleMark() {
   return (
@@ -19,27 +20,82 @@ function GoogleMark() {
   )
 }
 
-export function AuthScreen({ mode }: { mode: 'sign-in' | 'create-account' }) {
+export function AuthScreen({ mode }: { mode: 'sign-in' | 'create-account' | 'reset' | 'forgot' }) {
   const router = useRouter()
-  const [name, setName] = React.useState('Nick Williams')
-  const [email, setEmail] = React.useState('nick@example.com')
-  const [password, setPassword] = React.useState('demopassword')
+  const search = useSearchParams()
+  const [name, setName] = React.useState('')
+  const [email, setEmail] = React.useState('')
+  const [password, setPassword] = React.useState('')
   const [show, setShow] = React.useState(false)
   const [remember, setRemember] = React.useState(true)
   const [error, setError] = React.useState('')
+  const [notice, setNotice] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
   const creating = mode === 'create-account'
+  const resetting = mode === 'reset'
+  const forgetting = mode === 'forgot'
 
-  const submit = (event: React.FormEvent) => {
+  React.useEffect(() => {
+    const message = search.get('error')
+    if (message) setError(message)
+  }, [search])
+
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault()
+    setError('')
+    setNotice('')
     if (creating && !name.trim()) { setError('Enter your full name.'); return }
-    if (!/^\S+@\S+\.\S+$/.test(email)) { setError('Enter a complete email address.'); return }
-    if (creating && password.length < 12) { setError('Use at least 12 characters.'); return }
-    if (!creating && password.length < 8) { setError('Enter the demo password to continue.'); return }
-    router.push('/dashboard')
+    if (!/^\S+@\S+\.\S+$/.test(email) && !resetting) { setError('Enter a complete email address.'); return }
+    if ((creating || resetting) && password.length < 12) { setError('Use at least 12 characters.'); return }
+    if (!creating && !resetting && !forgetting && password.length < 12) { setError('Enter your password.'); return }
+    setBusy(true)
+    const supabase = createClient()
+    try {
+      if (forgetting) {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/callback?next=/reset-password` })
+        if (resetError) throw resetError
+        setNotice('If that account exists, a reset email is on its way.')
+        return
+      }
+      if (creating) {
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { full_name: name.trim() }, emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding` },
+        })
+        if (signUpError) throw signUpError
+        if (!data.session) {
+          if (data.user && (data.user.identities?.length ?? 0) === 0) throw new Error('An account with this email already exists. Sign in instead.')
+          setNotice('Check your email to confirm the account, then sign in.')
+          return
+        }
+        router.push('/onboarding')
+        return
+      }
+      if (resetting) {
+        const { error: updateError } = await supabase.auth.updateUser({ password })
+        if (updateError) throw updateError
+        router.push('/dashboard')
+        return
+      }
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+      if (signInError) throw signInError
+      const next = search.get('next')
+      router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not complete this request.')
+    } finally {
+      setBusy(false)
+    }
   }
 
-  const continueWithGoogle = () => {
-    router.push('/dashboard')
+  const continueWithGoogle = async () => {
+    const supabase = createClient()
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=${creating ? '/onboarding' : '/dashboard'}` },
+    })
+    if (oauthError) setError('Google sign-in needs to be enabled in Supabase Auth.')
   }
 
   return (
@@ -58,34 +114,37 @@ export function AuthScreen({ mode }: { mode: 'sign-in' | 'create-account' }) {
           </div>
         </div>
       </section>
-      <section className="flex items-center justify-center bg-white px-6 py-12 lg:h-dvh lg:overflow-y-auto">
-        <form className="flex w-full max-w-[400px] flex-col gap-[29px]" onSubmit={submit} noValidate>
+      <section className="flex items-center justify-center bg-white px-4 py-10 sm:px-6 sm:py-12 lg:h-dvh lg:overflow-y-auto">
+        <form className="flex w-full max-w-[400px] flex-col gap-[29px]" onSubmit={event => void submit(event)} noValidate>
           <div className="lg:hidden"><DaymarkLogo /></div>
           <div className="flex flex-col gap-[7px]">
-            <h2 className="text-[30px] font-semibold leading-[38px] tracking-[-1.25px]">{creating ? 'Create your account' : 'Welcome back'}</h2>
-            <p className="text-sm leading-[1.55] text-muted-foreground">{creating ? 'Set up a workspace for your business.' : 'Sign in to your Daymark workspace.'}</p>
+            <h2 className="text-[26px] font-semibold leading-[32px] tracking-[-1.1px] sm:text-[30px] sm:leading-[38px] sm:tracking-[-1.25px]">{forgetting ? 'Forgot password' : resetting ? 'Choose a new password' : creating ? 'Create your account' : 'Welcome back'}</h2>
+            <p className="text-sm leading-[1.55] text-muted-foreground">{forgetting ? 'Enter your work email and we will send a reset link.' : resetting ? 'Use at least 12 characters.' : creating ? 'Create an account, then follow the setup guide for your business.' : 'Sign in to your Daymark workspace.'}</p>
           </div>
-          <div className="flex flex-col gap-4">
-            <Button className="h-[46px] w-full text-[14px]" type="button" variant="secondary" onClick={continueWithGoogle}>
-              <GoogleMark />
-              {creating ? 'Sign up with Google' : 'Continue with Google'}
-            </Button>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="h-px flex-1 bg-border" />
-              or
-              <span className="h-px flex-1 bg-border" />
+          {!resetting && !forgetting && (
+            <div className="flex flex-col gap-4">
+              <Button className="h-[46px] w-full text-[14px]" type="button" variant="secondary" onClick={() => void continueWithGoogle()}>
+                <GoogleMark />
+                {creating ? 'Sign up with Google' : 'Continue with Google'}
+              </Button>
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                or
+                <span className="h-px flex-1 bg-border" />
+              </div>
             </div>
-          </div>
+          )}
           <div className="flex flex-col gap-5">
-            {creating && <label className="flex flex-col gap-2 text-[13px] font-semibold">Full name<span className="relative block"><UserRound className="absolute left-[15px] top-[15px] size-4 text-[#63746F]" /><Input className="h-[46px] pl-[41px] pr-[15px] text-[13.5px]" value={name} onChange={event => setName(event.target.value)} autoComplete="name" aria-invalid={Boolean(error)} /></span></label>}
-            <label className="flex flex-col gap-2 text-[13px] font-semibold">Work email<span className="relative block"><Mail className="absolute left-[15px] top-[15px] size-4 text-[#63746F]" /><Input className="h-[46px] pl-[41px] pr-[15px] text-[13.5px]" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" aria-invalid={Boolean(error)} /></span></label>
-            <label className="flex flex-col gap-2 text-[13px] font-semibold">Password<span className="relative block"><LockKeyhole className="absolute left-[15px] top-[15px] size-4 text-[#63746F]" /><Input className="h-[46px] px-[41px] text-[13.5px]" type={show ? 'text' : 'password'} value={password} onChange={event => setPassword(event.target.value)} autoComplete={creating ? 'new-password' : 'current-password'} aria-invalid={Boolean(error)} /><button type="button" className="absolute right-[15px] top-[15px] text-muted-foreground" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(value => !value)}>{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></span></label>
-            {creating && <p className="-mt-3 text-xs text-muted-foreground">Use at least 12 characters.</p>}
-            {!creating && <div className="flex items-center justify-between text-[13px]"><label className="flex items-center gap-2"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />Remember me</label><button type="button" className="font-semibold text-primary" onClick={() => setError('This demo uses the password already filled in. No reset email is sent.')}>Forgot password?</button></div>}
+            {creating && <label className="flex flex-col gap-2 text-[13px] font-semibold">Full name<span className="relative block"><UserRound className="absolute left-[15px] top-[15px] size-4 text-[#63746F]" /><Input className="h-[46px] pl-[41px] pr-[15px] text-base md:text-[13.5px]" value={name} onChange={event => setName(event.target.value)} autoComplete="name" placeholder="Nick Williams" aria-invalid={Boolean(error)} /></span></label>}
+            {!resetting && <label className="flex flex-col gap-2 text-[13px] font-semibold">Work email<span className="relative block"><Mail className="absolute left-[15px] top-[15px] size-4 text-[#63746F]" /><Input className="h-[46px] pl-[41px] pr-[15px] text-base md:text-[13.5px]" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" placeholder="nick@example.com" aria-invalid={Boolean(error)} /></span></label>}
+            {!forgetting && <label className="flex flex-col gap-2 text-[13px] font-semibold">Password<span className="relative block"><LockKeyhole className="absolute left-[15px] top-[15px] size-4 text-[#63746F]" /><Input className="h-[46px] px-[41px] text-base md:text-[13.5px]" type={show ? 'text' : 'password'} value={password} onChange={event => setPassword(event.target.value)} autoComplete={creating || resetting ? 'new-password' : 'current-password'} placeholder={creating || resetting ? 'At least 12 characters' : 'Enter your password'} aria-invalid={Boolean(error)} /><button type="button" className="absolute right-[15px] top-[15px] text-muted-foreground" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(value => !value)}>{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></span></label>}
+            {(creating || resetting) && <p className="-mt-3 text-xs text-muted-foreground">Use at least 12 characters.</p>}
+            {!creating && !resetting && !forgetting && <div className="flex items-center justify-between text-[13px]"><label className="flex items-center gap-2"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />Remember me</label><Link href="/forgot-password" className="font-semibold text-primary">Forgot password?</Link></div>}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            {notice && <p className="text-sm text-primary">{notice}</p>}
           </div>
-          <Button className="h-[46px] w-full text-[14px]" type="submit">{creating ? 'Create account' : 'Sign in'} <ArrowRight data-icon="inline-end" /></Button>
-          <p className="text-center text-[13px] text-muted-foreground">{creating ? <>Already have an account? <Link href="/sign-in" className="font-semibold text-primary">Sign in</Link></> : <>New to Daymark? <Link href="/create-account" className="font-semibold text-primary">Create account</Link></>}</p>
+          <Button className="h-[46px] w-full text-[14px]" type="submit" disabled={busy}>{busy ? 'Please wait…' : forgetting ? 'Send reset link' : resetting ? 'Save password' : creating ? 'Create account' : 'Sign in'} <ArrowRight data-icon="inline-end" /></Button>
+          {!resetting && <p className="text-center text-[13px] text-muted-foreground">{forgetting ? <>Remembered your password? <Link href="/sign-in" className="font-semibold text-primary">Sign in</Link></> : creating ? <>Already have an account? <Link href="/sign-in" className="font-semibold text-primary">Sign in</Link></> : <>New to Daymark? <Link href="/create-account" className="font-semibold text-primary">Create account</Link></>}</p>}
         </form>
       </section>
     </main>

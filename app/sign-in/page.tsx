@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import { AuthScreen } from '@/components/auth-screen'
 
 export const metadata: Metadata = {
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function SignInPage() {
-  return <AuthScreen mode="sign-in" />
+  return <Suspense><AuthScreen mode="sign-in" /></Suspense>
 }

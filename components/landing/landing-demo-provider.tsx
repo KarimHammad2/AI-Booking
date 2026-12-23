@@ -108,7 +108,7 @@ export function LandingDemoProvider({ children }: { children: React.ReactNode })
     announce('Demo booking removed.')
   }, [announce])
 
-  const availableTimes = React.useCallback((date: string, serviceName: string) => landingAvailableTimes(stateRef.current, date, serviceName), [state])
+  const availableTimes = React.useCallback((date: string, serviceName: string) => landingAvailableTimes(stateRef.current, date, serviceName), [])
 
   const revealBooking = React.useCallback((id: string, options?: { open?: boolean }) => {
     const booking = stateRef.current.bookings.find(item => item.id === id)

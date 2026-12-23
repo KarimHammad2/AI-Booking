@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Newsreader } from 'next/font/google'
 import { LandingPage } from '@/components/landing/landing-page'
+import { isSignedIn } from '@/lib/server/auth'
 import './landing/landing.css'
 
 const newsreader = Newsreader({
@@ -15,10 +16,11 @@ export const metadata: Metadata = {
   description: 'Connect your website to compatible AI agents. Let customers check availability, confirm an appointment and send their details to your team through Daymark.',
 }
 
-export default function Home() {
+export default async function Home() {
+  const signedIn = await isSignedIn()
   return (
     <div className={newsreader.variable}>
-      <LandingPage />
+      <LandingPage signedIn={signedIn} />
     </div>
   )
 }

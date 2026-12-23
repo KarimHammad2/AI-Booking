@@ -1,4 +1,5 @@
 import { DEMO_DATE, type AgentLog, type AvailabilitySettings, type Booking, type DaymarkService, type Lead, type LeadStage, type SyncEvent, type WorkspaceData } from '@/lib/daymark-types'
+import { defaultWidgetConfig } from '@/lib/widget-config'
 
 export const willowServices: DaymarkService[] = [
   { id: 'svc-tour', name: 'Nursery tour', duration: 30, location: 'Didsbury, Manchester', description: 'Meet the team and explore our rooms and garden.', meetingType: 'In person', colour: '#279271', active: true, channels: { website: true, ai: true, staff: true } },
@@ -184,7 +185,7 @@ export function createWillowWorkspace(): WorkspaceData {
     bookings: willowBookings.map(booking => ({ ...booking })),
     leads: willowLeads.map(lead => ({ ...lead })),
     availability: { ...defaultAvailability, daysOpen: [...defaultAvailability.daysOpen], calendarBusy: defaultAvailability.calendarBusy.map(item => ({ ...item })), dateOverrides: defaultAvailability.dateOverrides.map(item => ({ ...item })) },
-    widget: { businessName: 'Willow Nursery', heading: 'Book an appointment', buttonText: 'Continue', accent: '#096550', showServiceDetails: true, showDaymarkBranding: true },
+    widget: { businessName: 'Willow Nursery', heading: 'Book an appointment', buttonText: 'Continue', accent: '#096550', showServiceDetails: true, showDaymarkBranding: true, config: defaultWidgetConfig() },
     calendar: { connected: true, lastSync: 'Today at 08:54' },
     crm: { connected: true, lastSync: 'Today at 08:54' },
     syncHistory: willowSync.map(item => ({ ...item })),
@@ -206,7 +207,7 @@ export function createNorthfieldWorkspace(): WorkspaceData {
       { id: 'NF-1', name: 'Harper Quinn', email: 'harper@example.com', phone: '+44 7700 903001', created: DEMO_DATE, lastActivity: 'Today, 08:20', source: 'Website', status: 'New', service: 'Studio consultation', enquiry: 'Could we book a consultation next week?', crmSynced: false },
     ],
     availability: { ...defaultAvailability, daysOpen: [...defaultAvailability.daysOpen], calendarBusy: [], dateOverrides: [] },
-    widget: { businessName: 'Northfield Studio', heading: 'Book a consultation', buttonText: 'Continue', accent: '#096550', showServiceDetails: true, showDaymarkBranding: true },
+    widget: { businessName: 'Northfield Studio', heading: 'Book a consultation', buttonText: 'Continue', accent: '#096550', showServiceDetails: true, showDaymarkBranding: true, config: defaultWidgetConfig({ heading: 'Book a consultation' }) },
     calendar: { connected: false, lastSync: 'Not connected' },
     crm: { connected: false, lastSync: 'Not connected' },
     syncHistory: [],
@@ -227,7 +228,7 @@ export function createEmptyWorkspace(input: { name: string; location: string; se
     bookings: [],
     leads: [],
     availability: { ...defaultAvailability, daysOpen: [...input.daysOpen], openingTime: input.openingTime, closingTime: input.closingTime, calendarBusy: [], dateOverrides: [] },
-    widget: { businessName: input.name, heading: 'Book an appointment', buttonText: 'Continue', accent: '#096550', showServiceDetails: true, showDaymarkBranding: true },
+    widget: { businessName: input.name, heading: 'Book an appointment', buttonText: 'Continue', accent: '#096550', showServiceDetails: true, showDaymarkBranding: true, config: defaultWidgetConfig() },
     calendar: { connected: false, lastSync: 'Not connected' },
     crm: { connected: false, lastSync: 'Not connected' },
     syncHistory: [],
