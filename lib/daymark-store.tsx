@@ -436,10 +436,10 @@ export function DaymarkProvider({ children }: { children: React.ReactNode }) {
     setIntegrationConnected: (kind, connected) => {
       if (!demo) {
         if (connected) {
-          window.location.href = `/api/oauth/${kind === 'calendar' ? 'google' : 'gohighlevel'}/start?workspaceId=${workspace.id}`
+          window.location.href = `/api/oauth/${kind === 'calendar' ? 'google' : 'crm'}/start?workspaceId=${workspace.id}`
           return
         }
-        void fetch(`/api/oauth/${kind === 'calendar' ? 'google' : 'gohighlevel'}/disconnect`, {
+        void fetch(`/api/oauth/${kind === 'calendar' ? 'google' : 'crm'}/disconnect`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ workspaceId: workspace.id }),

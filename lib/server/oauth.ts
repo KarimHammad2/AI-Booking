@@ -14,6 +14,10 @@ function pkce() {
   return { verifier, challenge }
 }
 
+function oauthCallbackPath(provider: 'google' | 'gohighlevel') {
+  return provider === 'google' ? '/api/oauth/google/callback' : '/api/oauth/crm/callback'
+}
+
 export async function startOAuth(provider: 'google' | 'gohighlevel', workspaceId: string) {
   const membership = await requireMembership(workspaceId, 'owner')
   if (provider === 'google' && !googleConfigured()) throw new DaymarkError('needs_connection', 'Google Calendar is not configured.')
@@ -21,7 +25,7 @@ export async function startOAuth(provider: 'google' | 'gohighlevel', workspaceId
   const admin = createAdminClient()
   const state = randomToken()
   const { verifier, challenge } = pkce()
-  const redirect = `${appOrigin()}/api/oauth/${provider === 'google' ? 'google' : 'gohighlevel'}/callback`
+  const redirect = `${appOrigin()}${oauthCallbackPath(provider)}`
   await admin.from('oauth_states').insert({
     state,
     workspace_id: workspaceId,
@@ -66,7 +70,7 @@ export async function finishOAuth(provider: 'google' | 'gohighlevel', code: stri
   }
   await requireMembership(stored.workspace_id, 'owner')
   await admin.from('oauth_states').update({ consumed_at: new Date().toISOString() }).eq('state', state)
-  const redirect = `${appOrigin()}/api/oauth/${provider === 'google' ? 'google' : 'gohighlevel'}/callback`
+  const redirect = `${appOrigin()}${oauthCallbackPath(provider)}`
   const tokenUrl = provider === 'google' ? `${googleOAuthBase()}/token` : `${ghlApiBase()}/oauth/token`
   const body = new URLSearchParams({
     client_id: provider === 'google' ? (process.env.GOOGLE_CLIENT_ID || 'test-google-client') : (process.env.GHL_CLIENT_ID || 'test-ghl-client'),

@@ -16,6 +16,6 @@
 ## Smallest remaining steps
 
 1. Create a Google Cloud OAuth client and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Add callback `{origin}/api/oauth/google/callback`. Enable the Calendar API. Add the non-sensitive scopes `calendar.calendarlist.readonly`, `calendar.freebusy`, and `calendar.app.created`.
-2. Create a GoHighLevel Marketplace app and set `GHL_CLIENT_ID` and `GHL_CLIENT_SECRET`. Add callback `{origin}/api/oauth/gohighlevel/callback`.
+2. Create a GoHighLevel Marketplace app and set `GHL_CLIENT_ID` and `GHL_CLIENT_SECRET`. Add callback `{origin}/api/oauth/crm/callback`.
 3. Deploy the Next.js app, set hosted env vars, then schedule `POST /api/internal/worker` with `DAYMARK_WORKER_SECRET`.
 4. Enable SMTP and the Google Auth provider in the Supabase dashboard for project `kzxooiokbqwanqusrimn`.

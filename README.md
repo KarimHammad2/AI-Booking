@@ -51,7 +51,7 @@ Replace the origin with `NEXT_PUBLIC_APP_ORIGIN`.
 - Forgot password: `{origin}/forgot-password`
 - Password reset: `{origin}/reset-password`
 - Google Calendar: `{origin}/api/oauth/google/callback`
-- GoHighLevel: `{origin}/api/oauth/gohighlevel/callback`
+- GoHighLevel: `{origin}/api/oauth/crm/callback`
 - Worker: `POST {origin}/api/internal/worker` with `Authorization: Bearer $DAYMARK_WORKER_SECRET`
 
 ## Provider scopes
